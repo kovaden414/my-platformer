@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Cinemachine;
 
 [RequireComponent(typeof(Rigidbody2D))]
 public class PlayerController : MonoBehaviour
@@ -16,8 +17,6 @@ public class PlayerController : MonoBehaviour
     {
         body = GetComponent<Rigidbody2D>();
         controls = new PlayerControls();
-
-        if (cameraShake == null) cameraShake = FindAnyObjectByType<CameraShake>();
     }
 
     // Без Enable введення не приходить — і помилки при цьому не буде
@@ -53,6 +52,9 @@ public class PlayerController : MonoBehaviour
         UpdateVisuals();   // зʼявиться на кроці 9
         CheckLanding();
         UpdateFootsteps();
+
+        if (controls.Player.Interact.WasPressedThisFrame())
+            TryInteract();
     }
 
     private void FixedUpdate()
@@ -163,10 +165,10 @@ public class PlayerController : MonoBehaviour
         // ТІЛЬКИ жорстке приземлення. Легкий зскок зі сходинки ефекту не дає
         if (speed < hardLandingSpeed) return;
 
-        cameraShake.Shake(0.12f, 0.12f);
+        impulseSource.GenerateImpulseWithForce(0.3f);
     }
 
-    [SerializeField] private CameraShake cameraShake;
+    [SerializeField] private CinemachineImpulseSource impulseSource;
 
     [Header("Звук")]
     [SerializeField] private AudioSource source;
@@ -204,4 +206,19 @@ public class PlayerController : MonoBehaviour
             stepTimer = stepInterval;
         }
     }
+
+    [Header("Взаємодія")]
+    [SerializeField] private Transform interactPoint;
+    [SerializeField, Range(0.2f, 1.5f)] private float interactRadius = 0.6f;
+    [SerializeField] private LayerMask interactableLayer;
+
+    private void TryInteract()
+    {
+        Collider2D hit = Physics2D.OverlapCircle(
+            interactPoint.position, interactRadius, interactableLayer);
+
+        if (hit != null && hit.TryGetComponent(out IInteractable target))
+            target.Interact();
+    }
+
 }
